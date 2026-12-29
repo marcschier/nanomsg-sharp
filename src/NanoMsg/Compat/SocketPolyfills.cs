@@ -1,6 +1,7 @@
 // Copyright (c) marcschier. Licensed under the MIT License.
 
 #if NETSTANDARD2_0 || NETSTANDARD2_1
+using System.Diagnostics.CodeAnalysis;
 using System.Net;
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
@@ -11,7 +12,7 @@ namespace NanoMsg.Compat;
 /// <c>Socket</c> and <c>Task</c> async polyfills (Memory + <see cref="CancellationToken"/> overloads,
 /// net5/net6+) for the netstandard builds. Each delegates to the netstandard <c>SocketTaskExtensions</c>
 /// (zero-copy via <c>MemoryMarshal.TryGetArray</c>, since every buffer here is array-backed) and layers
-/// best-effort cancellation on top (the underlying op is abandoned, not the socket). On net8/9/10 the
+/// best-effort cancellation on top (the underlying op is abandoned, not the socket). On .NET 8+ the
 /// real instance methods are used and this file is not compiled.
 /// </summary>
 internal static class SocketPolyfills
@@ -24,6 +25,8 @@ internal static class SocketPolyfills
         CancellationToken cancellationToken = default) =>
         new(WithCancellation(SocketTaskExtensions.SendAsync(socket, Segment(buffer), flags), cancellationToken));
 
+    [SuppressMessage("Maintainability", "CA1517",
+        Justification = "The socket writes into the buffer through its ArraySegment.")]
     public static ValueTask<int> ReceiveAsync(
         this Socket socket,
         Memory<byte> buffer,
@@ -41,6 +44,8 @@ internal static class SocketPolyfills
         new(WithCancellation(
             SocketTaskExtensions.SendToAsync(socket, Segment(buffer), flags, remoteEndPoint), cancellationToken));
 
+    [SuppressMessage("Maintainability", "CA1517",
+        Justification = "The socket writes into the buffer through its ArraySegment.")]
     public static ValueTask<SocketReceiveFromResult> ReceiveFromAsync(
         this Socket socket,
         Memory<byte> buffer,
@@ -59,11 +64,6 @@ internal static class SocketPolyfills
 
     internal static ArraySegment<byte> Segment(ReadOnlyMemory<byte> memory) =>
         MemoryMarshal.TryGetArray(memory, out ArraySegment<byte> segment)
-            ? segment
-            : new ArraySegment<byte>(memory.ToArray());
-
-    internal static ArraySegment<byte> Segment(Memory<byte> memory) =>
-        MemoryMarshal.TryGetArray((ReadOnlyMemory<byte>)memory, out ArraySegment<byte> segment)
             ? segment
             : new ArraySegment<byte>(memory.ToArray());
 

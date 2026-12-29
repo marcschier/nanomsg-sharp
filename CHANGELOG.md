@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.0
+
+- Add .NET 11 assets to both packages without removing any existing target framework. Run the
+  managed, native interop, and NativeAOT suites on .NET 11 alongside their existing targets.
+- Update DtlsSharp to 1.2.0, the .NET 10 compatibility packages to 10.0.16, and Roslynator to 5.1.1.
+  Update TUnit to 1.96.0 and use Rocks 11.0.1 for .NET 11 tests.
+- Build with .NET SDK 11.0.101 and verify both published GitHub packages before NuGet.org promotion.
+- Keep Linux CI on MsQuic 2.6.0 pending qualification of newer providers.
+
 ## 1.1.5
 
 - Update DtlsSharp to 1.1.3 and raise the documented minimum for NanoMsgSharp.Dtls.

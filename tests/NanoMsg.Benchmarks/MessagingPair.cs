@@ -109,9 +109,15 @@ internal sealed class MessagingPair : IAsyncDisposable
 
         await sendAll(count);
 
-        if (!reliable && await Task.WhenAny(receiver, Task.Delay(TimeSpan.FromSeconds(2))) != receiver)
+        if (!reliable)
         {
-            await drain.CancelAsync();
+            using CancellationTokenSource timer = new();
+            Task completed = await Task.WhenAny(receiver, Task.Delay(TimeSpan.FromSeconds(2), timer.Token));
+            await timer.CancelAsync();
+            if (completed != receiver)
+            {
+                await drain.CancelAsync();
+            }
         }
 
         await receiver;

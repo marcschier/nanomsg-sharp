@@ -8,33 +8,34 @@
   <!-- Build / tooling (all projects) -->
   <ItemGroup>
     <PackageVersion Include="Nerdbank.GitVersioning" Version="3.10.94" />
-    <PackageVersion Include="Roslynator.Analyzers" Version="5.0.1" />
-    <PackageVersion Include="Roslynator.Formatting.Analyzers" Version="5.0.1" />
+    <PackageVersion Include="Roslynator.Analyzers" Version="5.1.1" />
+    <PackageVersion Include="Roslynator.Formatting.Analyzers" Version="5.1.1" />
   </ItemGroup>
 
   <!-- Runtime dependency of the optional NanoMsgSharp.Dtls package (managed DTLS over UDP). -->
   <ItemGroup>
-    <PackageVersion Include="DtlsSharp" Version="1.1.3" />
+    <PackageVersion Include="DtlsSharp" Version="1.2.0" />
   </ItemGroup>
 
   <!-- net8.0 polyfill: System.IO.Pipelines entered the base reference pack in net9.0. -->
   <ItemGroup>
-    <PackageVersion Include="System.IO.Pipelines" Version="10.0.15" />
+    <PackageVersion Include="System.IO.Pipelines" Version="10.0.16" />
   </ItemGroup>
 
   <!-- netstandard 2.0/2.1 polyfills (referenced only for those TFMs; see Directory.Build.props). -->
   <ItemGroup>
     <PackageVersion Include="PolySharp" Version="1.17.1" />
-    <PackageVersion Include="Microsoft.Bcl.AsyncInterfaces" Version="10.0.15" />
-    <PackageVersion Include="System.Threading.Channels" Version="10.0.15" />
+    <PackageVersion Include="Microsoft.Bcl.AsyncInterfaces" Version="10.0.16" />
+    <PackageVersion Include="System.Threading.Channels" Version="10.0.16" />
     <PackageVersion Include="System.Memory" Version="4.6.3" />
     <PackageVersion Include="System.Threading.Tasks.Extensions" Version="4.6.3" />
   </ItemGroup>
 
   <!-- Test stack -->
   <ItemGroup>
-    <PackageVersion Include="TUnit" Version="1.85.0" />
-    <PackageVersion Include="Rocks" Version="10.3.4" />
+    <PackageVersion Include="TUnit" Version="1.96.0" />
+    <PackageVersion Include="Rocks" Version="10.3.4" Condition="'$(TargetFramework)' == 'net10.0'" />
+    <PackageVersion Include="Rocks" Version="11.0.1" Condition="'$(TargetFramework)' == 'net11.0'" />
     <PackageVersion Include="Microsoft.Testing.Extensions.CodeCoverage" Version="18.12.0" />
   </ItemGroup>
 

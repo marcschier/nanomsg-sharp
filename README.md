@@ -18,13 +18,13 @@ A pure, dependency-free, **NativeAOT-ready** .NET implementation of the **Scalab
 
 | TFM | Notes |
 | --- | --- |
-| `net10.0`, `net9.0`, `net8.0` | Full feature set; NativeAOT supported. These are the only frameworks the tests, benchmarks, and interop suites run on, and the hot paths are tuned for them. |
+| `net11.0`, `net10.0`, `net9.0`, `net8.0` | Full feature set with NativeAOT support. The test and interop suites run on all four; benchmarks target .NET 10 and .NET 11. |
 | `netstandard2.1` | Broad reach (.NET Core 3.0+, Mono 6.4+, Xamarin, Unity 2021.2+) via polyfills. Full feature set **except** the `ws`/`wss` **server** (`bind`), which throws `PlatformNotSupportedException` — the WebSocket *client* (`connect`) works. |
 | `netstandard2.0` | Widest reach (.NET Framework 4.6.2+, older Unity/Mono/Xamarin) via polyfills. The `ws`/`wss` transport is unavailable, and `ipc://` is limited to Windows named pipes (Unix-domain sockets need ns2.1+); all other transports and every protocol work. |
 
-> The `netstandard` builds add polyfill packages (`System.Memory`, `System.IO.Pipelines`, `System.Threading.Channels`, `Microsoft.Bcl.AsyncInterfaces`, PolySharp, …) **only** for those target frameworks. The `net8.0`/`net9.0`/`net10.0` output is byte-identical to a build without netstandard support — there is no performance impact on modern runtimes.
+> The `netstandard` builds use compatibility packages such as `System.Memory`, `System.Threading.Channels`, `Microsoft.Bcl.AsyncInterfaces`, and PolySharp. `System.IO.Pipelines` is also referenced on .NET 8; it is in-box on .NET 9 and later.
 >
-> `NanoMsgSharp.Dtls` targets `netstandard2.0`, `netstandard2.1`, `net8.0`, `net9.0`, and `net10.0` and requires DtlsSharp ≥ 1.1.3.
+> `NanoMsgSharp.Dtls` targets the same six frameworks and requires DtlsSharp 1.2.0 or later.
 
 ## Scalability protocols
 
@@ -105,7 +105,7 @@ using NanoMessage msg = await sub.ReceiveAsync();
 Run the samples with:
 
 ```shell
-dotnet run --project samples/NanoMsg.Samples
+dotnet run --project samples/NanoMsg.Samples -f net10.0
 ```
 
 ### References
@@ -116,13 +116,13 @@ dotnet run --project samples/NanoMsg.Samples
 
 ## Building & testing
 
-Use the stable .NET SDK 10.0.404 or a compatible later .NET 10 SDK, as configured in `global.json`.
+Use the stable .NET SDK 11.0.101 or a compatible later .NET 11 SDK, as configured in `global.json`.
 The .NET 8, 9, and 10 runtimes are needed to run the full multi-framework test suite.
 
-Linux CI retains MsQuic 2.6.0: versions 2.6.1 and 2.6.2 regress IP-address QUIC handshakes
-with the current stable .NET 9/10 runtimes. Remove this compatibility pin only after stable
-servicing containing the [upstream fix](https://github.com/dotnet/runtime/issues/133096)
-is available and the original QUIC and NativeAOT tests pass. TLS validation is unchanged.
+Linux CI retains MsQuic 2.6.0. Versions 2.6.1 and 2.6.2 exposed an
+[IP-address handshake regression](https://github.com/dotnet/runtime/issues/133096)
+that .NET has since fixed upstream. Newer MsQuic releases still need qualification against the
+existing QUIC and NativeAOT tests before the pin changes. TLS validation is unchanged.
 
 ```shell
 dotnet build NanoMsg.slnx -c Release
@@ -144,9 +144,10 @@ Benchmarks:
 
 ## Releases
 
-Tag CI qualifies the release and publishes `NanoMsgSharp` and `NanoMsgSharp.Dtls` to GitHub Packages.
-After that workflow succeeds, run the `nuget` workflow from `main` with the explicit published
-version to promote those same two packages to NuGet.org using trusted publishing.
+CI checks the package inventory and framework assets on pull requests, main, and release tags.
+Tag CI also publishes `NanoMsgSharp` and `NanoMsgSharp.Dtls` to GitHub Packages and downloads them
+to verify their contents. After that workflow succeeds, run the `nuget` workflow from `main` with
+the explicit version to promote those same two packages to NuGet.org using trusted publishing.
 
 See [CHANGELOG.md](CHANGELOG.md) for release changes.
 
