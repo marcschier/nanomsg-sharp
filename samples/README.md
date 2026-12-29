@@ -5,8 +5,10 @@ A single console project, [`NanoMsg.Samples`](NanoMsg.Samples), that takes a sho
 ## Run
 
 ```shell
-dotnet run --project samples/NanoMsg.Samples
+dotnet run --project samples/NanoMsg.Samples -f net10.0
 ```
+
+Use `-f net11.0` to run the same samples on .NET 11.
 
 ## What it demonstrates
 

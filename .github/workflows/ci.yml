@@ -16,7 +16,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # Retain the working provider until stable .NET servicing fixes dotnet/runtime#133096.
+  # Retain the qualified provider pending approval and validation of newer MsQuic versions.
   MSQUIC_VERSION: '2.6.0'
 
 jobs:
@@ -38,6 +38,7 @@ jobs:
             8.0.x
             9.0.x
             10.0.x
+            11.0.x
 
       - name: Install MsQuic (Linux)
         if: runner.os == 'Linux'
@@ -88,22 +89,22 @@ jobs:
             8.0.x
             9.0.x
             10.0.x
+            11.0.x
 
       - name: Install NativeAOT prerequisites (Linux)
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y clang zlib1g-dev libmsquic="${MSQUIC_VERSION}"
 
-      - name: Publish test suite as NativeAOT
-        run: >
-          dotnet publish tests/NanoMsg.Tests/NanoMsg.Tests.csproj
-          -c Release -f net10.0 -r ${{ matrix.rid }} -p:AotTest=true
-
-      - name: Run native test binary
+      - name: Publish and run NativeAOT test suites
         shell: bash
         run: |
-          exe="tests/NanoMsg.Tests/bin/Release/net10.0/${{ matrix.rid }}/publish/NanoMsg.Tests"
-          if [ "${{ runner.os }}" = "Windows" ]; then exe="${exe}.exe"; fi
-          "$exe"
+          for framework in net10.0 net11.0; do
+            dotnet publish tests/NanoMsg.Tests/NanoMsg.Tests.csproj \
+              -c Release -f "$framework" -r ${{ matrix.rid }} -p:AotTest=true
+            exe="tests/NanoMsg.Tests/bin/Release/$framework/${{ matrix.rid }}/publish/NanoMsg.Tests"
+            if [ "${{ runner.os }}" = "Windows" ]; then exe="${exe}.exe"; fi
+            "$exe"
+          done
 
   coverage:
     name: coverage gate
@@ -119,6 +120,7 @@ jobs:
             8.0.x
             9.0.x
             10.0.x
+            11.0.x
 
       - name: Install MsQuic
         run: sudo apt-get update && sudo apt-get install -y libmsquic="${MSQUIC_VERSION}"
@@ -149,6 +151,7 @@ jobs:
             8.0.x
             9.0.x
             10.0.x
+            11.0.x
 
       - name: Install native nanomsg and nng
         run: sudo apt-get update && sudo apt-get install -y libnanomsg-dev libnng-dev
@@ -157,9 +160,8 @@ jobs:
         run: dotnet test tests/NanoMsg.Interop.Tests/NanoMsg.Interop.Tests.csproj -c Release
 
   publish-github:
-    name: publish to GitHub Packages
+    name: qualify packages and publish tagged releases
     needs: [ build-test, aot-test, coverage, interop ]
-    if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -175,18 +177,69 @@ jobs:
             8.0.x
             9.0.x
             10.0.x
+            11.0.x
 
       - name: Pack
         run: |
           dotnet pack src/NanoMsg/NanoMsg.csproj -c Release -o artifacts -p:PublicRelease=true
           dotnet pack src/NanoMsg.Dtls/NanoMsg.Dtls.csproj -c Release -o artifacts -p:PublicRelease=true
 
-      - name: List packages
-        run: ls -l artifacts
+      - name: Verify package inventory and framework assets
+        shell: pwsh
+        run: |
+          $version = (Get-Content version.json -Raw | ConvertFrom-Json).version
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -cne "v$version") {
+            throw "Release tag $env:GITHUB_REF_NAME does not match package version $version."
+          }
+          $expected = @{
+            "NanoMsgSharp.$version.nupkg" = 'NanoMsg.dll'
+            "NanoMsgSharp.Dtls.$version.nupkg" = 'NanoMsg.Dtls.dll'
+          }
+          $packages = Get-ChildItem artifacts -Filter '*.nupkg'
+          if (Compare-Object @($expected.Keys) @($packages.Name)) {
+            throw "Unexpected package inventory: $($packages.Name -join ', ')."
+          }
+          $frameworks = 'netstandard2.0', 'netstandard2.1', 'net8.0', 'net9.0', 'net10.0', 'net11.0'
+          foreach ($package in $packages) {
+            $archive = [IO.Compression.ZipFile]::OpenRead($package.FullName)
+            try {
+              $assembly = $expected[$package.Name]
+              $assets = @($frameworks | ForEach-Object { "lib/$_/$assembly" })
+              $actual = @($archive.Entries.FullName -cmatch '^lib/[^/]+/[^/]+\.dll$')
+              if (Compare-Object $assets $actual -CaseSensitive) {
+                throw "Unexpected library assets in $($package.Name): $($actual -join ', ')."
+              }
+              Write-Host "$($package.Name): $($actual -join ', ')"
+            } finally {
+              $archive.Dispose()
+            }
+          }
 
       - name: Push to GitHub Packages
+        if: startsWith(github.ref, 'refs/tags/v')
         run: >
           dotnet nuget push "artifacts/*.nupkg"
           --source https://nuget.pkg.github.com/marcschier/index.json
           --api-key ${{ secrets.GITHUB_TOKEN }}
           --skip-duplicate
+
+      - name: Verify published package contents
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          set -euo pipefail
+          auth="Authorization: Bearer ${GH_TOKEN}"
+          base=$(curl -fsSL -H "$auth" "https://nuget.pkg.github.com/${OWNER}/index.json" |
+            jq -er '[.resources[] | select(."@type"|startswith("PackageBaseAddress/3.0.0")) | ."@id"] | first')
+          version=$(jq -er .version version.json)
+          for id in NanoMsgSharp NanoMsgSharp.Dtls; do
+            lower="${id,,}"
+            url="${base%/}/$lower/$version/$lower.$version.nupkg"
+            file="$RUNNER_TEMP/$lower.$version.nupkg"
+            curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 -H "$auth" "$url" -o "$file"
+            cmp "artifacts/$id.$version.nupkg" "$file"
+            echo "Verified $id $version from GitHub Packages:"
+            sha256sum "$file"
+          done
