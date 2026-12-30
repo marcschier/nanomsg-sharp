@@ -16,8 +16,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # Retain the qualified provider pending approval and validation of newer MsQuic versions.
-  MSQUIC_VERSION: '2.6.0'
+  # Linux MsQuic provider qualified with the QUIC tests on every tested runtime. Change only after requalifying.
+  MSQUIC_VERSION: '2.6.5'
 
 jobs:
   build-test:
