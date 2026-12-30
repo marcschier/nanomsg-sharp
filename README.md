@@ -119,11 +119,11 @@ dotnet run --project samples/NanoMsg.Samples -f net10.0
 Use the stable .NET SDK 11.0.101 or a compatible later .NET 11 SDK, as configured in `global.json`.
 The .NET 8, 9, and 10 runtimes are needed to run the full multi-framework test suite.
 
-Linux CI pins MsQuic 2.6.5 and runs the QUIC tests against it on .NET 8, 9, 10, and 11, both
-JIT and NativeAOT. If you dial `quic://` by IP address with MsQuic 2.6.1 or later, use .NET
-8.0.31, 9.0.21, 10.0.13, 11.0.0, or a later runtime. Earlier runtimes send an empty SNI and the
-[handshake fails](https://github.com/dotnet/runtime/issues/133096). On Windows, .NET loads the
-MsQuic DLL that ships with the runtime, so this pin does not apply there.
+Linux CI pins MsQuic 2.6.5 and runs the QUIC tests against it under JIT on .NET 8, 9, 10, and
+11, and under NativeAOT on .NET 10 and 11. If you dial `quic://` by IP address with MsQuic 2.6.1
+or later, use .NET 8.0.31, 9.0.21, 10.0.13, 11.0.0, or a later runtime. Earlier runtimes send an
+empty SNI and the [handshake fails](https://github.com/dotnet/runtime/issues/133096). On Windows,
+.NET loads the MsQuic DLL that ships with the runtime, so this pin does not apply there.
 
 ```shell
 dotnet build NanoMsg.slnx -c Release
