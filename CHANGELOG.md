@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.2.1
+
+- Qualify MsQuic 2.6.5 as the Linux QUIC provider, replacing the 2.6.0 CI pin. The QUIC
+  push/pull, pair, and request/reply tests pass with IP-literal endpoints under JIT on .NET 8,
+  9, 10, and 11, and under NativeAOT on .NET 10 and 11.
+- Library code and dependencies are unchanged from 1.2.0; the packaged README now documents the
+  qualified MsQuic version. NanoMsgSharp does not bundle MsQuic.
+  Applications load the system `libmsquic` on Linux or the runtime-bundled MsQuic on Windows.
+- If you dial `quic://` by IP address with MsQuic 2.6.1 or later, use .NET 8.0.31, 9.0.21,
+  10.0.13, 11.0.0, or a later runtime.
+
 ## 1.2.0
 
 - Add .NET 11 assets to both packages without removing any existing target framework. Run the
